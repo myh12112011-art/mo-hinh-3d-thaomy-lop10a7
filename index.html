@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Giải pháp hạn chế nhập khẩu khoáng sản ở Nhật Bản — Mô hình 3D Đất liền – Ven biển – Biển sâu</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #0b1930 0%, #071224 55%, #040a14 100%);
+      color: #e6eef8;
+    }
+
+    /* Nhãn nổi HTML chiếu từ tọa độ 3D */
+    .label-3d {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #f8fafc;
+      background: rgba(8, 17, 34, 0.84);
+      border: 1px solid rgba(148, 163, 184, 0.38);
+      backdrop-filter: blur(8px);
+      white-space: nowrap;
+      cursor: pointer;
+      pointer-events: auto;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+      user-select: none;
+      z-index: 10;
+    }
+    .label-3d:hover {
+      transform: translate(-50%, -112%) scale(1.06);
+      border-color: var(--label-color, #38bdf8);
+      background: rgba(12, 26, 48, 0.96);
+    }
+    .label-3d.active {
+      transform: translate(-50%, -115%) scale(1.09);
+      border-color: var(--label-color, #38bdf8);
+      background: rgba(12, 26, 48, 0.98);
+      box-shadow: 0 0 18px var(--label-glow, rgba(56, 189, 248, 0.55));
+    }
+    .label-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 9999px;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    /* Thanh nút điều khiển */
+    .nav-btn {
+      transition: all 0.18s ease;
+    }
+    .nav-btn.active {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.85);
+      color: #e0f2fe;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.3);
+    }
+
+    /* Cuộn mượt trong panel */
+    .panel-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .panel-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 9999px;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+  </style>
+</head>
+<body class="overflow-hidden">
+  <!-- Khung chứa toàn màn hình -->
+  <div class="relative h-screen w-screen overflow-hidden">
+    <!-- Canvas 3D -->
+    <div id="canvas-container" class="absolute inset-0 w-full h-full"></div>
+
+    <!-- Lớp nhãn nổi 3D -->
+    <div id="labels-layer" class="pointer-events-none absolute inset-0 overflow-hidden z-10"></div>
+
+    <!-- HUD góc trên trái: Tiêu đề + Badges -->
+    <header class="pointer-events-none absolute top-3 left-3 z-20 max-w-[92vw] sm:max-w-md flex flex-col gap-2">
+      <div class="pointer-events-auto rounded-2xl border border-slate-600/40 bg-[#0a1628]/82 px-4 py-3 backdrop-blur-md shadow-2xl">
+        <h1 class="text-sm sm:text-base font-bold leading-snug text-white">
+          Giải pháp hạn chế nhập khẩu khoáng sản ở Nhật Bản
+        </h1>
+        <p class="mt-0.5 text-[11px] sm:text-xs text-slate-300">
+          Mô hình 3D Đất liền – Ven biển – Biển sâu
+        </p>
+        <div class="mt-2.5 flex flex-wrap gap-1.5">
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/40 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-300">
+            <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            Đang hoạt động
+          </span>
+          <span class="inline-flex items-center rounded-full border border-sky-400/40 bg-sky-500/15 px-2.5 py-0.5 text-[11px] font-medium text-sky-200">
+            Tự chủ nguồn cung: 38% → 55%
+          </span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Nút mở lại panel khi bị đóng -->
+    <button
+      id="open-panel-btn"
+      class="hidden absolute top-3 right-3 z-30 rounded-xl border border-slate-600/50 bg-[#0a1628]/90 px-3.5 py-2 text-xs font-semibold text-sky-300 shadow-xl backdrop-blur-md hover:border-sky-400 transition-colors"
+    >
+      Mở thông tin
+    </button>
+
+    <!-- Panel bên phải (có nút Đóng/Mở) -->
+    <aside
+      id="info-panel"
+      class="absolute top-3 right-3 z-20 w-[calc(100vw-24px)] sm:w-[340px] max-h-[42vh] sm:max-h-[calc(100vh-110px)] flex flex-col rounded-2xl border border-slate-600/40 bg-[#0a1628]/88 backdrop-blur-md shadow-2xl transition-all duration-200 overflow-hidden"
+    >
+      <div class="flex items-center justify-between border-b border-slate-700/60 px-4 py-2.5">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Thông tin khu vực</span>
+        <button
+          id="close-panel-btn"
+          class="rounded-lg border border-slate-700/80 bg-slate-800/70 px-2 py-1 text-[11px] font-medium text-slate-300 hover:border-slate-500 hover:text-white transition-colors"
+        >
+          Đóng ✕
+        </button>
+      </div>
+
+      <div id="panel-body" class="panel-scroll overflow-y-auto p-4 space-y-3 text-sm">
+        <!-- Nội dung cập nhật động bằng JS -->
+      </div>
+    </aside>
+
+    <!-- Thanh nút điều hướng camera ở cạnh dưới -->
+    <nav class="pointer-events-none absolute bottom-3 left-3 right-3 z-20 flex justify-center">
+      <div class="pointer-events-auto flex max-w-full flex-wrap justify-center gap-1.5 rounded-2xl border border-slate-600/40 bg-[#0a1628]/85 p-1.5 backdrop-blur-md shadow-2xl">
+        <button data-zone="all" class="nav-btn active rounded-xl border border-slate-700/80 bg-slate-800/70 px-3 py-1.5 text-xs font-semibold text-slate-200 hover:border-sky-400/70">
+          Toàn cảnh
+        </button>
+        <button data-zone="khu1" class="nav-btn rounded-xl border border-slate-700/80 bg-slate-800/70 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-emerald-400/70">
+          1. Tái chế
+        </button>
+        <button data-zone="khu2" class="nav-btn rounded-xl border border-slate-700/80 bg-slate-800/70 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-cyan-400/70">
+          2. Đáy biển
+        </button>
+        <button data-zone="khu3" class="nav-btn rounded-xl border border-slate-700/80 bg-slate-800/70 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-amber-400/70">
+          3. Thay thế
+        </button>
+        <button data-zone="khu4" class="nav-btn rounded-xl border border-slate-700/80 bg-slate-800/70 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-lime-400/70">
+          4. Tiết kiệm
+        </button>
+        <button data-zone="khu5" class="nav-btn rounded-xl border border-slate-700/80 bg-slate-800/70 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-sky-400/70">
+          5. Tái chế pin
+        </button>
+        <button data-zone="khu6" class="nav-btn rounded-xl border border-slate-700/80 bg-slate-800/70 px-2.5 py-1.5 text-xs font-medium text-slate-200 hover:border-purple-400/70">
+          6. Dự trữ
+        </button>
+      </div>
+    </nav>
+
+    <!-- Chú thích thao tác chuột nhỏ góc dưới trái (trên desktop) -->
+    <div class="pointer-events-none hidden lg:flex absolute bottom-16 left-3 z-10 items-center gap-2 rounded-lg border border-slate-700/50 bg-[#071122]/70 px-2.5 py-1 text-[11px] text-slate-400 backdrop-blur-sm">
+      Kéo chuột xoay · Cuộn zoom · Click mô hình hoặc nhãn 3D
+    </div>
+
+    <!-- Hộp báo lỗi nếu không tải được WebGL / CDN -->
+    <div id="error-box" class="hidden absolute inset-0 z-50 flex items-center justify-center bg-[#040a14]/95 p-6 text-center">
+      <div class="max-w-md rounded-2xl border border-rose-500/40 bg-slate-900 p-6 shadow-2xl">
+        <h2 class="text-base font-bold text-rose-400 mb-2">Không thể khởi tạo sa bàn 3D</h2>
+        <p id="error-msg" class="text-sm text-slate-300 leading-relaxed"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Importmap Three.js từ unpkg -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    let THREE, OrbitControls;
+    try {
+      const mod = await import("three");
+      const ctrlMod = await import("three/addons/controls/OrbitControls.js");
+      THREE = mod;
+      OrbitControls = ctrlMod.OrbitControls;
+    } catch (_) {
+      const mod = await import("https://esm.sh/three@0.169.0");
+      const ctrlMod = await import("https://esm.sh/three@0.169.0/examples/jsm/controls/OrbitControls.js");
+      THREE = mod;
+      OrbitControls = ctrlMod.OrbitControls;
+    }
+
+    const DEFAULT_TARGET = new THREE.Vector3(0.5, 0.4, 0.0);
+    const DEFAULT_CAM_POS = new THREE.Vector3(2.0, 15.5, 25.5);
+
+    // Elements
+    const container = document.getElementById("canvas-container");
+    const labelsLayer = document.getElementById("labels-layer");
+    const infoPanel = document.getElementById("info-panel");
+    const panelBody = document.getElementById("panel-body");
+    const closePanelBtn = document.getElementById("close-panel-btn");
+    const openPanelBtn = document.getElementById("open-panel-btn");
+    const navButtons = document.querySelectorAll("button[data-zone]");
+    const errorBox = document.getElementById("error-box");
+    const errorMsg = document.getElementById("error-msg");
+
+    closePanelBtn.addEventListener("click", () => {
+      infoPanel.classList.add("hidden");
+      openPanelBtn.classList.remove("hidden");
+    });
+    openPanelBtn.addEventListener("click", () => {
+      infoPanel.classList.remove("hidden");
+      openPanelBtn.classList.add("hidden");
+    });
+
+    function showError(message) {
+      errorMsg.textContent = message;
+      errorBox.classList.remove("hidden");
+    }
+
+    function renderPanel(zoneKey) {
+      if (zoneKey === "all") {
+        panelBody.innerHTML = `
+          <div class="space-y-2.5">
+            <h2 class="text-sm font-bold text-white">Tổng quan sa bàn 3D</h2>
+            <p class="text-xs leading-relaxed text-slate-300">
+              Sa bàn mô phỏng 3 vùng địa hình: <strong class="text-emerald-300">Đất liền</strong> (Khu 1, 3, 4), <strong class="text-sky-300">Ven biển</strong> (Khu 5, 6) và <strong class="text-cyan-300">Biển sâu</strong> (Khu 2). Bấm vào từng khu để bay camera tới xem chi tiết.
+            </p>
+            <div class="grid grid-cols-1 gap-1.5 pt-1">
+              ${Object.entries(ZONES).map(([key, z]) => `
+                <button data-quick="${key}" class="flex items-center gap-2 rounded-xl border border-slate-700/60 bg-slate-800/60 px-3 py-2 text-left text-xs text-slate-200 hover:border-slate-500 hover:bg-slate-800 transition-colors">
+                  <span class="h-2.5 w-2.5 shrink-0 rounded-full" style="background:${z.color}"></span>
+                  <span class="font-medium truncate">${z.title}</span>
+                </button>
+              `).join("")}
+            </div>
+          </div>
+        `;
+        panelBody.querySelectorAll("[data-quick]").forEach(btn => {
+          btn.addEventListener("click", () => selectZone(btn.dataset.quick));
+        });
+        return;
+      }
+
+      const z = ZONES[zoneKey];
+      panelBody.innerHTML = `
+        <div class="space-y-3">
+          <div>
+            <span class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold" style="background:${z.color}22; color:${z.color}; border:1px solid ${z.color}55">
+              ${z.zoneType}
+            </span>
+            <h2 class="mt-2 text-base font-bold leading-snug text-white">${z.title}</h2>
+          </div>
+
+          <p class="text-xs sm:text-sm leading-relaxed text-slate-200">
+            ${z.desc}
+          </p>
+
+          <div class="grid grid-cols-1 gap-2 pt-1">
+            ${z.metrics.map(m => `
+              <div class="rounded-xl border border-slate-700/60 bg-slate-800/60 px-3 py-2">
+                <div class="text-[11px] text-slate-400">${m.label}</div>
+                <div class="text-xs font-semibold text-white mt-0.5">${m.value}</div>
+              </div>
+            `).join("")}
+          </div>
+
+          <button id="btn-back-all" class="w-full rounded-xl border border-slate-600/70 bg-slate-800/80 py-2 text-xs font-semibold text-sky-300 hover:border-sky-400 transition-colors">
+            ← Quay lại Toàn cảnh
+          </button>
+        </div>
+      `;
+      const backBtn = document.getElementById("btn-back-all");
+      if (backBtn) backBtn.addEventListener("click", () => selectZone("all"));
+    }
+
+    let selectZone = () => {};
+
+    const ZONES = {
+      khu1: {
+        shortLabel: "1. Tái chế",
+        title: "1. Tăng cường tái chế khoáng sản (Urban Mining)",
+        zoneType: "Đất liền · Tuần hoàn",
+        color: "#22c55e",
+        glow: "rgba(34, 197, 94, 0.55)",
+        desc: "Thu gom điện thoại, máy tính, pin cũ để thu hồi các kim loại quý như đồng, vàng, bạc và đất hiếm.",
+        metrics: [
+          { label: "Nguồn đầu vào", value: "Thiết bị điện tử & linh kiện cũ" },
+          { label: "Kim loại thu hồi", value: "Đồng, vàng, bạc, đất hiếm" }
+        ],
+        labelPos: new THREE.Vector3(-8.5, 4.3, -2.5),
+        camPos: new THREE.Vector3(-6.2, 5.2, 3.8),
+        target: new THREE.Vector3(-8.5, 1.5, -2.5)
+      },
+      khu2: {
+        shortLabel: "2. Đáy biển",
+        title: "2. Khai thác khoáng sản dưới đáy biển",
+        zoneType: "Biển sâu · R&D",
+        color: "#06b6d4",
+        glow: "rgba(6, 182, 212, 0.55)",
+        desc: "Nghiên cứu và ứng dụng công nghệ khai thác tài nguyên khoáng sản trong vùng biển của Nhật Bản.",
+        metrics: [
+          { label: "Thiết bị", value: "Tàu khảo sát & ROV hút bùn" },
+          { label: "Nguyên tắc", value: "Giám sát sinh thái biển sâu" }
+        ],
+        labelPos: new THREE.Vector3(11.5, 3.4, 0.5),
+        camPos: new THREE.Vector3(13.5, 5.6, 8.8),
+        target: new THREE.Vector3(11.5, -0.5, 0.5)
+      },
+      khu3: {
+        shortLabel: "3. Thay thế",
+        title: "3. Sử dụng vật liệu thay thế",
+        zoneType: "Đất liền · Phòng thí nghiệm",
+        color: "#f59e0b",
+        glow: "rgba(245, 158, 11, 0.55)",
+        desc: "Nghiên cứu các vật liệu mới để giảm sử dụng những khoáng sản khan hiếm.",
+        metrics: [
+          { label: "Trọng tâm", value: "Nam châm & hợp kim ít đất hiếm" },
+          { label: "Mục tiêu", value: "Giảm phụ thuộc chuỗi cung ứng" }
+        ],
+        labelPos: new THREE.Vector3(-9.0, 4.9, 5.5),
+        camPos: new THREE.Vector3(-6.4, 5.8, 11.8),
+        target: new THREE.Vector3(-9.0, 1.8, 5.5)
+      },
+      khu4: {
+        shortLabel: "4. Tiết kiệm",
+        title: "4. Tiết kiệm và sử dụng khoáng sản hợp lý",
+        zoneType: "Đất liền · Sản xuất xanh",
+        color: "#a3e635",
+        glow: "rgba(163, 230, 53, 0.55)",
+        desc: "Hạn chế lãng phí nguyên liệu trong sản xuất, kéo dài tuổi thọ của các thiết bị điện tử.",
+        metrics: [
+          { label: "Giải pháp", value: "Thiết kế mô-đun & tái sản xuất" },
+          { label: "Năng lượng", value: "Điện mặt trời & tua-bin gió" }
+        ],
+        labelPos: new THREE.Vector3(-3.0, 5.2, -7.2),
+        camPos: new THREE.Vector3(-1.2, 6.0, -0.6),
+        target: new THREE.Vector3(-3.0, 1.6, -7.2)
+      },
+      khu5: {
+        shortLabel: "5. Tái chế pin",
+        title: "5. Phát triển công nghệ tái chế pin",
+        zoneType: "Ven biển · Công nghệ",
+        color: "#38bdf8",
+        glow: "rgba(56, 189, 248, 0.55)",
+        desc: "Thu hồi lithium, cobalt và nickel từ pin đã qua sử dụng để tái sử dụng.",
+        metrics: [
+          { label: "Kim loại chính", value: "Lithium, Cobalt, Nickel" },
+          { label: "Quy trình", value: "Tách chiết khép kín" }
+        ],
+        labelPos: new THREE.Vector3(1.5, 3.6, -3.5),
+        camPos: new THREE.Vector3(4.5, 4.8, 2.8),
+        target: new THREE.Vector3(1.5, 1.1, -3.5)
+      },
+      khu6: {
+        shortLabel: "6. Dự trữ",
+        title: "6. Dự trữ khoáng sản quan trọng",
+        zoneType: "Ven biển · Hậu cần",
+        color: "#c084fc",
+        glow: "rgba(192, 132, 252, 0.55)",
+        desc: "Xây dựng kho dự trữ để bảo đảm nguồn nguyên liệu cho sản xuất khi nguồn cung nước ngoài bị gián đoạn.",
+        metrics: [
+          { label: "Hạ tầng", value: "Silô, container & cảng dự trữ" },
+          { label: "Vai trò", value: "Ứng phó đứt gãy nguồn cung" }
+        ],
+        labelPos: new THREE.Vector3(2.2, 4.5, 5.2),
+        camPos: new THREE.Vector3(5.8, 5.6, 11.4),
+        target: new THREE.Vector3(2.2, 1.3, 5.2)
+      }
+    };
+
+    try {
+      // ==========================
+      // KHỞI TẠO THREE.JS
+      // ==========================
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x09162b);
+      scene.fog = new THREE.FogExp2(0x09162b, 0.013);
+
+      const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.2, 180);
+      camera.position.copy(DEFAULT_CAM_POS);
+
+      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+      const testCanvas = document.createElement("canvas");
+      const hasWebGL = !!(testCanvas.getContext("webgl2") || testCanvas.getContext("webgl") || testCanvas.getContext("experimental-webgl"));
+      if (!hasWebGL) {
+        throw new Error("Thiết bị hoặc trình duyệt điện thoại đang tắt/không hỗ trợ WebGL.");
+      }
+
+      const renderer = new THREE.WebGLRenderer({
+        antialias: !isMobile,
+        powerPreference: isMobile ? "default" : "high-performance"
+      });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+      renderer.shadowMap.enabled = !isMobile;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.1;
+      container.appendChild(renderer.domElement);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.minDistance = 6;
+      controls.maxDistance = 48;
+      controls.maxPolarAngle = Math.PI / 2 - 0.05;
+      controls.target.copy(DEFAULT_TARGET);
+
+      // Ánh sáng: HemisphereLight + DirectionalLight có bóng đổ + Rim PointLight
+      const hemiLight = new THREE.HemisphereLight(0xcbe8ff, 0x1e293b, 1.05);
+      hemiLight.position.set(0, 25, 0);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfff6e5, 2.0);
+      sunLight.position.set(-14, 24, 16);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(2048, 2048);
+      sunLight.shadow.camera.near = 2;
+      sunLight.shadow.camera.far = 70;
+      const d = 22;
+      sunLight.shadow.camera.left = -d;
+      sunLight.shadow.camera.right = d;
+      sunLight.shadow.camera.top = d;
+      sunLight.shadow.camera.bottom = -d;
+      sunLight.shadow.bias = -0.0005;
+      scene.add(sunLight);
+
+      const oceanLight = new THREE.PointLight(0x06b6d4, 14, 26);
+      oceanLight.position.set(11.5, -1.8, 0.5);
+      scene.add(oceanLight);
+
+      // ==========================
+      // ĐỊA HÌNH 3D: ĐẤT LIỀN – VEN BIỂN – BIỂN SÂU
+      // ==========================
+      const baseGroup = new THREE.Group();
+      scene.add(baseGroup);
+
+      // Bệ sa bàn đá xám đậm
+      const plinth = new THREE.Mesh(
+        new THREE.BoxGeometry(34, 2.4, 21),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 })
+      );
+      plinth.position.set(1.0, -4.6, 0);
+      baseGroup.add(plinth);
+
+      // 1. Khu Đất liền (bên trái x: -16 đến -1)
+      const landMat = new THREE.MeshStandardMaterial({ color: 0x3b6e4c, roughness: 0.88 });
+      const landBase = new THREE.Mesh(new THREE.BoxGeometry(15.5, 4.2, 20), landMat);
+      landBase.position.set(-8.2, -1.8, 0);
+      landBase.receiveShadow = true;
+      baseGroup.add(landBase);
+
+      // Sân nền bê tông khu công nghiệp/đô thị
+      const urbanPad = new THREE.Mesh(
+        new THREE.BoxGeometry(13.8, 0.14, 17.5),
+        new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.85 })
+      );
+      urbanPad.position.set(-7.8, 0.35, 0);
+      urbanPad.receiveShadow = true;
+      baseGroup.add(urbanPad);
+
+      // Đồi núi phía sau đất liền
+      const mountainMat = new THREE.MeshStandardMaterial({ color: 0x2d5a43, roughness: 0.92, flatShading: true });
+      const snowMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.7, flatShading: true });
+      [
+        { x: -13.5, z: -7.5, r: 3.4, h: 5.0, snow: true },
+        { x: -10.8, z: -8.2, r: 2.6, h: 3.6, snow: false },
+        { x: -14.0, z: 2.0, r: 2.3, h: 3.2, snow: false },
+        { x: -13.2, z: 7.5, r: 2.8, h: 4.1, snow: true }
+      ].forEach(m => {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(m.r, m.h, 7), mountainMat);
+        cone.position.set(m.x, 0.3 + m.h / 2, m.z);
+        cone.castShadow = true;
+        cone.receiveShadow = true;
+        baseGroup.add(cone);
+        if (m.snow) {
+          const cap = new THREE.Mesh(new THREE.ConeGeometry(m.r * 0.36, m.h * 0.36, 7), snowMat);
+          cap.position.set(m.x, 0.3 + m.h * 0.82, m.z);
+          baseGroup.add(cap);
+        }
+      });
+
+      // Đường giao thông nhựa nối các khu
+      const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+      const road1 = new THREE.Mesh(new THREE.BoxGeometry(14.5, 0.08, 1.35), roadMat);
+      road1.position.set(-4.5, 0.43, 1.5);
+      road1.receiveShadow = true;
+      baseGroup.add(road1);
+
+      const road2 = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.08, 14.5), roadMat);
+      road2.position.set(-5.8, 0.43, -1.0);
+      road2.receiveShadow = true;
+      baseGroup.add(road2);
+
+      // 2. Khu Ven biển / Bờ kè bê tông (x: -0.5 đến 5.0)
+      const pierMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.82 });
+      const coastalPier = new THREE.Mesh(new THREE.BoxGeometry(6.2, 3.8, 19.6), pierMat);
+      coastalPier.position.set(2.0, -1.65, 0);
+      coastalPier.receiveShadow = true;
+      coastalPier.castShadow = true;
+      baseGroup.add(coastalPier);
+
+      // Viền kè vàng/đen cảng biển
+      const curb = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.28, 19.6),
+        new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.6 })
+      );
+      curb.position.set(5.05, 0.35, 0);
+      baseGroup.add(curb);
+
+      // 3. Đáy biển sâu dốc xuống (x: 5.0 đến 18.0)
+      const seabedGeo = new THREE.PlaneGeometry(13.5, 20.6, 20, 20);
+      seabedGeo.rotateX(-Math.PI / 2);
+      const sbPos = seabedGeo.attributes.position;
+      for (let i = 0; i < sbPos.count; i++) {
+        const vx = sbPos.getX(i); // -6.75 -> +6.75
+        const t = (vx + 6.75) / 13.5; // 0 (gần bờ) -> 1 (biển sâu)
+        const slope = -0.8 - t * 2.55;
+        const bump = Math.sin(vx * 1.1) * Math.cos(sbPos.getZ(i) * 0.6) * 0.22;
+        sbPos.setY(i, slope + bump);
+      }
+      seabedGeo.computeVertexNormals();
+      const seabed = new THREE.Mesh(
+        seabedGeo,
+        new THREE.MeshStandardMaterial({ color: 0x0f2a3d, roughness: 0.95 })
+      );
+      seabed.position.set(11.3, 0, 0);
+      seabed.receiveShadow = true;
+      baseGroup.add(seabed);
+
+      // Mặt nước biển xanh trong suốt có gợn sóng chuyển động
+      const waterGeo = new THREE.PlaneGeometry(13.2, 20.4, 36, 36);
+      waterGeo.rotateX(-Math.PI / 2);
+      const waterBaseY = waterGeo.attributes.position.array.slice();
+      const waterMat = new THREE.MeshPhysicalMaterial({
+        color: 0x0ea5e9,
+        transparent: true,
+        opacity: 0.52,
+        roughness: 0.14,
+        metalness: 0.08,
+        clearcoat: 0.65,
+        side: THREE.DoubleSide
+      });
+      const water = new THREE.Mesh(waterGeo, waterMat);
+      water.position.set(11.35, -0.35, 0);
+      baseGroup.add(water);
+
+      // Khối nước mặt cắt trong suốt hai bên mép sa bàn
+      const sideWaterMat = new THREE.MeshStandardMaterial({
+        color: 0x0284c7,
+        transparent: true,
+        opacity: 0.28,
+        roughness: 0.2,
+        side: THREE.DoubleSide
+      });
+      const waterFront = new THREE.Mesh(new THREE.PlaneGeometry(13.2, 3.1), sideWaterMat);
+      waterFront.position.set(11.35, -1.9, 10.2);
+      baseGroup.add(waterFront);
+      const waterBack = new THREE.Mesh(new THREE.PlaneGeometry(13.2, 3.1), sideWaterMat);
+      waterBack.position.set(11.35, -1.9, -10.2);
+      baseGroup.add(waterBack);
+
+      // Hàm tiện ích tạo cây xanh low-poly
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x713f12, roughness: 0.9 });
+      const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.8 });
+      const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.8 });
+      function addTree(x, y, z, scale = 1) {
+        const g = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1 * scale, 0.14 * scale, 0.65 * scale, 6), trunkMat);
+        trunk.position.y = 0.32 * scale;
+        trunk.castShadow = true;
+        g.add(trunk);
+        const crown = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.45 * scale, 0),
+          Math.random() > 0.5 ? leafMat1 : leafMat2
+        );
+        crown.position.y = 0.9 * scale;
+        crown.castShadow = true;
+        g.add(crown);
+        g.position.set(x, y, z);
+        scene.add(g);
+      }
+
+      // ==========================
+      // XÂY DỰNG 6 KHU VỰC CÔNG TRÌNH 3D
+      // ==========================
+      const clickables = [];
+      function registerZoneGroup(zoneKey, group) {
+        group.traverse(child => {
+          if (child.isMesh) child.userData.zoneKey = zoneKey;
+        });
+        clickables.push(group);
+        scene.add(group);
+      }
+      // --- 6 NHÀ NGHIÊN CỨU 3D ĐẸP HƠN & ĐI LẠI THAM QUAN CÁC KHU ---
+      const researchers = [];
+      function createResearcher(helmetColor, hasClipboard = false, isPointing = false, accentColor = 0x0ea5e9) {
+        const r = new THREE.Group();
+        const coatMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+        const innerMat = new THREE.MeshStandardMaterial({ color: accentColor, roughness: 0.55 });
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xf5cba7, roughness: 0.65 });
+        const hairMat = new THREE.MeshStandardMaterial({ color: 0x1e1b18, roughness: 0.85 });
+        const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.78 });
+        const shoeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.6, metalness: 0.2 });
+        const helmetMat = new THREE.MeshStandardMaterial({ color: helmetColor, roughness: 0.28, metalness: 0.15 });
+        const visorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.8 });
+
+        // Hai chân có khớp hông để bước đi tự nhiên
+        const legL = new THREE.Group();
+        legL.position.set(-0.085, 0.42, 0);
+        const legMeshL = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.052, 0.38, 10), pantsMat);
+        legMeshL.position.y = -0.19;
+        legMeshL.castShadow = true;
+        legL.add(legMeshL);
+        const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.18), shoeMat);
+        shoeL.position.set(0, -0.39, 0.035);
+        shoeL.castShadow = true;
+        legL.add(shoeL);
+        r.add(legL);
+
+        const legR = new THREE.Group();
+        legR.position.set(0.085, 0.42, 0);
+        const legMeshR = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.052, 0.38, 10), pantsMat);
+        legMeshR.position.y = -0.19;
+        legMeshR.castShadow = true;
+        legR.add(legMeshR);
+        const shoeR = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.06, 0.18), shoeMat);
+        shoeR.position.set(0, -0.39, 0.035);
+        shoeR.castShadow = true;
+        legR.add(shoeR);
+        r.add(legR);
+
+        // Thân người: áo sơ mi bên trong + áo blouse trắng khoác ngoài + cổ áo + vạt áo
+        const torso = new THREE.Group();
+        torso.position.y = 0.68;
+        const innerBody = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.155, 0.48, 12), innerMat);
+        innerBody.castShadow = true;
+        torso.add(innerBody);
+        const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.195, 0.56, 14, 1, false, 0.35, Math.PI * 2 - 0.7), coatMat);
+        coat.position.y = -0.02;
+        coat.castShadow = true;
+        torso.add(coat);
+        // Vai bo tròn tự nhiên
+        const shoulderBar = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.25, 6, 12), coatMat);
+        shoulderBar.rotation.z = Math.PI / 2;
+        shoulderBar.position.y = 0.21;
+        shoulderBar.castShadow = true;
+        torso.add(shoulderBar);
+        // Đai hông / dây an toàn nhỏ
+        const belt = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.018, 6, 18), shoeMat);
+        belt.rotation.x = Math.PI / 2;
+        belt.position.y = -0.08;
+        torso.add(belt);
+        // Thẻ tên nghiên cứu viên
+        const badge = new THREE.Mesh(
+          new THREE.BoxGeometry(0.06, 0.075, 0.012),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: accentColor, emissiveIntensity: 0.25 })
+        );
+        badge.position.set(-0.08, 0.1, 0.16);
+        torso.add(badge);
+        r.add(torso);
+
+        // Cổ & Đầu cân đối + tóc + mũ bảo hộ có vành & kính bảo hộ
+        const headGroup = new THREE.Group();
+        headGroup.position.y = 1.07;
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.06, 0.09, 10), skinMat);
+        neck.position.y = -0.09;
+        headGroup.add(neck);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.132, 16, 16), skinMat);
+        head.scale.set(0.95, 1.04, 0.96);
+        head.castShadow = true;
+        headGroup.add(head);
+        const hairBack = new THREE.Mesh(
+          new THREE.SphereGeometry(0.136, 14, 12, Math.PI * 0.15, Math.PI * 0.7, Math.PI * 0.35, Math.PI * 0.45),
+          hairMat
+        );
+        headGroup.add(hairBack);
+        const helmet = new THREE.Mesh(
+          new THREE.SphereGeometry(0.148, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56),
+          helmetMat
+        );
+        helmet.position.y = 0.035;
+        helmet.castShadow = true;
+        headGroup.add(helmet);
+        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.168, 0.018, 16, 1, false, -0.75, 1.5), helmetMat);
+        brim.position.set(0, 0.03, 0.05);
+        headGroup.add(brim);
+        const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.055, 0.05), visorMat);
+        goggles.position.set(0, 0.01, 0.125);
+        headGroup.add(goggles);
+        r.add(headGroup);
+
+        // Hai tay có khớp vai + bàn tay
+        const armL = new THREE.Group();
+        armL.position.set(-0.205, 0.87, 0);
+        const armMeshL = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.25, 6, 10), coatMat);
+        armMeshL.position.y = -0.15;
+        armMeshL.castShadow = true;
+        armL.add(armMeshL);
+        const handL = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), skinMat);
+        handL.position.y = -0.32;
+        armL.add(handL);
+        r.add(armL);
+
+        const armR = new THREE.Group();
+        armR.position.set(0.205, 0.87, 0);
+        const armMeshR = new THREE.Mesh(new THREE.CapsuleGeometry(0.044, 0.25, 6, 10), coatMat);
+        armMeshR.position.y = -0.15;
+        armMeshR.castShadow = true;
+        armR.add(armMeshR);
+        const handR = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), skinMat);
+        handR.position.y = -0.32;
+        armR.add(handR);
+        if (isPointing) {
+          armR.rotation.x = -Math.PI / 2.2;
+        } else if (hasClipboard) {
+          armR.rotation.x = -Math.PI / 3.0;
+          const board = new THREE.Mesh(
+            new THREE.BoxGeometry(0.16, 0.02, 0.22),
+            new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 })
+          );
+          board.position.set(0, -0.34, 0.14);
+          board.rotation.x = 0.45;
+          armR.add(board);
+        }
+        r.add(armR);
+
+        r.userData = {
+          headGroup,
+          legL,
+          legR,
+          armL,
+          armR,
+          torso,
+          hasClipboard,
+          isPointing,
+          phase: Math.random() * Math.PI * 2
+        };
+        return r;
+      }
+
+      // 5 nhà nghiên cứu đi qua đi lại tham quan các khu trên đất liền & ven biển (bám chặt hành lang an toàn, không xuyên công trình)
+      const walkerConfigs = [
+        {
+          // Mép bờ kè ven biển ngoài cùng (x: 4.78, tránh hẳn Khu 5 & Khu 6)
+          color: 0x38bdf8, accent: 0x0284c7, clip: true, point: false, speed: 0.065,
+          points: [
+            new THREE.Vector3(4.78, 0.25, -8.2),
+            new THREE.Vector3(4.78, 0.25, -1.2),
+            new THREE.Vector3(4.78, 0.25, 1.5),
+            new THREE.Vector3(4.78, 0.25, 8.6),
+            new THREE.Vector3(4.78, 0.25, 1.5),
+            new THREE.Vector3(4.78, 0.25, -1.2)
+          ]
+        },
+        {
+          // Trục đường chính ngang (z: 1.5, thoáng giữa Khu 1 và Khu 3)
+          color: 0xfacc15, accent: 0x06b6d4, clip: false, point: true, speed: 0.07,
+          points: [
+            new THREE.Vector3(4.55, 0.25, 1.5),
+            new THREE.Vector3(0.2, 0.43, 1.5),
+            new THREE.Vector3(-4.2, 0.43, 1.5),
+            new THREE.Vector3(-5.8, 0.43, 1.5),
+            new THREE.Vector3(-4.2, 0.43, 1.5),
+            new THREE.Vector3(0.2, 0.43, 1.5)
+          ]
+        },
+        {
+          // Trục đường dọc giữa đất liền (x: -5.8, tránh Khu 1 & Khu 3)
+          color: 0x22c55e, accent: 0x16a34a, clip: true, point: false, speed: 0.062,
+          points: [
+            new THREE.Vector3(-5.8, 0.43, -4.8),
+            new THREE.Vector3(-5.8, 0.43, -2.5),
+            new THREE.Vector3(-5.8, 0.43, 1.5),
+            new THREE.Vector3(-5.8, 0.43, 5.5),
+            new THREE.Vector3(-5.8, 0.43, 1.5),
+            new THREE.Vector3(-5.8, 0.43, -2.5)
+          ]
+        },
+        {
+          // Lối đi phía trước Viện R&D Khu 3 (z: 8.65, tránh mái vòm)
+          color: 0xf97316, accent: 0xf59e0b, clip: false, point: false, speed: 0.068,
+          points: [
+            new THREE.Vector3(-5.8, 0.43, 1.5),
+            new THREE.Vector3(-5.8, 0.43, 8.65),
+            new THREE.Vector3(-9.0, 0.43, 8.65),
+            new THREE.Vector3(-11.0, 0.43, 8.65),
+            new THREE.Vector3(-9.0, 0.43, 8.65),
+            new THREE.Vector3(-5.8, 0.43, 8.65)
+          ]
+        },
+        {
+          // Hành lang giữa Khu 4 và Khu 5 (z: -5.35)
+          color: 0xc084fc, accent: 0x7c3aed, clip: false, point: true, speed: 0.064,
+          points: [
+            new THREE.Vector3(-5.8, 0.43, -1.5),
+            new THREE.Vector3(-5.8, 0.43, -5.35),
+            new THREE.Vector3(-2.6, 0.43, -5.35),
+            new THREE.Vector3(-0.7, 0.43, -5.35),
+            new THREE.Vector3(-2.6, 0.43, -5.35),
+            new THREE.Vector3(-5.8, 0.43, -5.35)
+          ]
+        }
+      ];
+
+      // Hàm nội suy đoạn thẳng nối các điểm + kẹp biên an toàn tránh mọi khối công trình
+      const SAFE_EXCLUSIONS = [
+        { xMin: -10.4, xMax: -6.6, zMin: -4.4, zMax: -0.6 }, // Khu 1
+        { xMin: -11.9, xMax: -6.1, zMin: 2.6, zMax: 8.4 },   // Khu 3
+        { xMin: -5.2, xMax: -0.6, zMin: -8.8, zMax: -5.7 },   // Khu 4
+        { xMin: -0.4, xMax: 3.6, zMin: -5.2, zMax: -1.7 },    // Khu 5
+        { xMin: -0.4, xMax: 4.5, zMin: 3.2, zMax: 7.4 }       // Khu 6
+      ];
+
+      function clampOutsideZones(pos) {
+        for (const box of SAFE_EXCLUSIONS) {
+          if (pos.x > box.xMin && pos.x < box.xMax && pos.z > box.zMin && pos.z < box.zMax) {
+            const dLeft = Math.abs(pos.x - box.xMin);
+            const dRight = Math.abs(box.xMax - pos.x);
+            const dTop = Math.abs(pos.z - box.zMin);
+            const dBottom = Math.abs(box.zMax - pos.z);
+            const minD = Math.min(dLeft, dRight, dTop, dBottom);
+            if (minD === dLeft) pos.x = box.xMin;
+            else if (minD === dRight) pos.x = box.xMax;
+            else if (minD === dTop) pos.z = box.zMin;
+            else pos.z = box.zMax;
+          }
+        }
+        return pos;
+      }
+
+      // Hàm nội suy đoạn thẳng nối các điểm để không bo cong cắt qua công trình
+      function samplePolyline(pts, u) {
+        const total = pts.length;
+        const scaled = (u % 1 + 1) % 1 * total;
+        const idx = Math.floor(scaled);
+        const frac = scaled - idx;
+        const a = pts[idx % total];
+        const b = pts[(idx + 1) % total];
+        return clampOutsideZones(new THREE.Vector3().lerpVectors(a, b, frac));
+      }
+
+      walkerConfigs.forEach((cfg, idx) => {
+        const fig = createResearcher(cfg.color, cfg.clip, cfg.point, cfg.accent);
+        const startU = idx / walkerConfigs.length;
+        const startPos = samplePolyline(cfg.points, startU);
+        fig.position.copy(startPos);
+        scene.add(fig);
+        researchers.push({ fig, onShip: false, points: cfg.points, speed: cfg.speed, offset: startU });
+      });
+
+      // 1 nhà nghiên cứu đứng trực tiếp trên boong tàu
+      const deckResearcher = createResearcher(0xfef08a, true, false, 0x0891b2);
+      deckResearcher.position.set(0.15, 0.72, 0.42);
+      // --- KHU 1: TĂNG CƯỜNG TÁI CHẾ KHOÁNG SẢN (URBAN MINING) ---
+      const z1 = new THREE.Group();
+      z1.position.set(-8.5, 0.42, -2.5);
+      const towerMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6, metalness: 0.35 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, metalness: 0.6 });
+      const t1 = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.8, 1.4), towerMat);
+      t1.position.set(-0.9, 1.4, -0.4);
+      t1.castShadow = true;
+      z1.add(t1);
+      const t2 = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 1.1), glassMat);
+      t2.position.set(0.85, 1.05, 0.55);
+      t2.castShadow = true;
+      z1.add(t2);
+      const recycleRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.65, 0.09, 10, 24),
+        new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, emissiveIntensity: 0.55 })
+      );
+      recycleRing.position.set(0, 3.3, 0);
+      z1.add(recycleRing);
+      registerZoneGroup("khu1", z1);
+
+      // --- KHU 2: KHAI THÁC KHOÁNG SẢN DƯỚI ĐÁY BIỂN (TÀU & ROV) ---
+      const z2 = new THREE.Group();
+      z2.position.set(11.5, -0.35, 0.5);
+
+      const ship = new THREE.Group();
+      const hull = new THREE.Mesh(
+        new THREE.BoxGeometry(4.4, 0.9, 1.35),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.4, metalness: 0.25 })
+      );
+      hull.position.y = 0.25;
+      hull.castShadow = true;
+      ship.add(hull);
+      // Mũi tàu vát nhọn + bo chắn sóng
+      const bow = new THREE.Mesh(
+        new THREE.ConeGeometry(0.76, 1.35, 4),
+        new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.38, metalness: 0.25 })
+      );
+      bow.rotation.z = -Math.PI / 2;
+      bow.rotation.x = Math.PI / 4;
+      bow.scale.set(1, 1.05, 0.62);
+      bow.position.set(2.75, 0.28, 0);
+      bow.castShadow = true;
+      ship.add(bow);
+      const hullStripe = new THREE.Mesh(
+        new THREE.BoxGeometry(4.44, 0.26, 1.39),
+        new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.45 })
+      );
+      hullStripe.position.y = 0.05;
+      ship.add(hullStripe);
+      const bridge = new THREE.Mesh(
+        new THREE.BoxGeometry(1.25, 0.85, 0.95),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35 })
+      );
+      bridge.position.set(-1.1, 1.05, 0);
+      bridge.castShadow = true;
+      ship.add(bridge);
+      // Kính cabin + cột radar + đèn hiệu
+      const bridgeGlass = new THREE.Mesh(
+        new THREE.BoxGeometry(1.28, 0.22, 0.98),
+        new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.85 })
+      );
+      bridgeGlass.position.set(-1.1, 1.25, 0);
+      ship.add(bridgeGlass);
+      const mast = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.035, 0.05, 0.72, 8),
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.7, roughness: 0.3 })
+      );
+      mast.position.set(-1.1, 1.82, 0);
+      ship.add(mast);
+      const radarBar = new THREE.Mesh(
+        new THREE.BoxGeometry(0.08, 0.08, 0.65),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 })
+      );
+      radarBar.position.set(-1.1, 2.08, 0);
+      ship.add(radarBar);
+      const beacon = new THREE.Mesh(
+        new THREE.SphereGeometry(0.07, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xf97316, emissiveIntensity: 1.6 })
+      );
+      beacon.position.set(-1.1, 2.24, 0);
+      ship.add(beacon);
+      // Chân vịt phía đuôi tàu
+      const propeller = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.52, 0.16),
+        new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.8, roughness: 0.25 })
+      );
+      propeller.position.set(-2.32, 0.05, 0);
+      ship.add(propeller);
+      const derrick = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.14, 2.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 })
+      );
+      derrick.position.set(1.15, 1.5, 0);
+      derrick.rotation.z = -0.25;
+      ship.add(derrick);
+      ship.add(deckResearcher);
+      z2.add(ship);
+
+      // Robot ROV dưới đáy biển
+      const rov = new THREE.Group();
+      const rovBody = new THREE.Mesh(
+        new THREE.BoxGeometry(1.05, 0.55, 0.72),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35, metalness: 0.3 })
+      );
+      rovBody.castShadow = true;
+      rov.add(rovBody);
+      const rovLamp = new THREE.Mesh(
+        new THREE.SphereGeometry(0.14, 12, 12),
+        new THREE.MeshStandardMaterial({ color: 0x67e8f9, emissive: 0x06b6d4, emissiveIntensity: 1.5 })
+      );
+      rovLamp.position.set(0.56, 0, 0);
+      rov.add(rovLamp);
+      rov.position.set(0.4, -2.55, 0.3);
+      z2.add(rov);
+
+      // Ống hút / dây cáp nối tàu với ROV
+      const tetherGeo = new THREE.CylinderGeometry(0.055, 0.055, 1, 8);
+      const tetherMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4, metalness: 0.6 });
+      const tether = new THREE.Mesh(tetherGeo, tetherMat);
+      z2.add(tether);
+
+      // Vòng sóng vệt nước phía sau tàu
+      const wakeRings = [];
+      for (let i = 0; i < 4; i++) {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.35 + i * 0.28, 0.48 + i * 0.28, 24),
+          new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.03;
+        z2.add(ring);
+        wakeRings.push(ring);
+      }
+      registerZoneGroup("khu2", z2);
+
+      researchers.push({ fig: deckResearcher, onShip: true });
+
+      // --- KHU 3: SỬ DỤNG VẬT LIỆU THAY THẾ (VIỆN R&D) ---
+      const z3 = new THREE.Group();
+      z3.position.set(-9.0, 0.42, 5.5);
+      const labBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.5, 2.7, 0.4, 24),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.5 })
+      );
+      labBase.position.y = 0.2;
+      labBase.receiveShadow = true;
+      z3.add(labBase);
+      const labDome = new THREE.Mesh(
+        new THREE.SphereGeometry(1.9, 24, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+        isMobile
+          ? new THREE.MeshStandardMaterial({
+              color: 0xfef3c7,
+              roughness: 0.28,
+              metalness: 0.12,
+              transparent: true,
+              opacity: 0.9
+            })
+          : new THREE.MeshPhysicalMaterial({
+              color: 0xfef3c7,
+              roughness: 0.2,
+              metalness: 0.1,
+              transmission: 0.35,
+              transparent: true,
+              opacity: 0.92
+            })
+      );
+      labDome.position.y = 0.4;
+      labDome.castShadow = true;
+      z3.add(labDome);
+
+      // Mô hình phân tử vật liệu mới xoay trên đỉnh viện R&D
+      const moleculeGroup = new THREE.Group();
+      moleculeGroup.position.set(0, 3.25, 0);
+      const coreAtom = new THREE.Mesh(
+        new THREE.SphereGeometry(0.38, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.6, roughness: 0.2 })
+      );
+      moleculeGroup.add(coreAtom);
+      const orbitRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.85, 0.05, 10, 32),
+        new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xf59e0b, emissiveIntensity: 0.5 })
+      );
+      orbitRing.rotation.x = Math.PI / 3;
+      moleculeGroup.add(orbitRing);
+      for (let i = 0; i < 3; i++) {
+        const ang = (i * Math.PI * 2) / 3;
+        const electron = new THREE.Mesh(
+          new THREE.SphereGeometry(0.14, 12, 12),
+          new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xfacc15, emissiveIntensity: 0.8 })
+        );
+        electron.position.set(Math.cos(ang) * 0.85, Math.sin(ang) * 0.45, Math.sin(ang) * 0.55);
+        moleculeGroup.add(electron);
+      }
+      z3.add(moleculeGroup);
+      registerZoneGroup("khu3", z3);
+
+      // --- KHU 4: TIẾT KIỆM VÀ SỬ DỤNG HỢP LÝ (NHÀ MÁY XANH & TUA-BIN GIÓ) ---
+      const z4 = new THREE.Group();
+      z4.position.set(-3.0, 0.42, -7.2);
+      const factoryBody = new THREE.Mesh(
+        new THREE.BoxGeometry(3.4, 1.8, 2.2),
+        new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.55 })
+      );
+      factoryBody.position.set(0, 0.9, 0);
+      factoryBody.castShadow = true;
+      z4.add(factoryBody);
+      // Tấm pin năng lượng mặt trời trên mái
+      const solarMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25, metalness: 0.7 });
+      for (let i = 0; i < 2; i++) {
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.08, 1.6), solarMat);
+        panel.position.set(-0.8 + i * 1.6, 1.92, 0);
+        panel.rotation.x = 0.22;
+        z4.add(panel);
+      }
+      // Tua-bin gió xanh
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.14, 3.8, 12),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 })
+      );
+      pole.position.set(2.3, 1.9, 0.4);
+      pole.castShadow = true;
+      z4.add(pole);
+      const blades = new THREE.Group();
+      blades.position.set(2.3, 3.75, 0.55);
+      const bladeMat = new THREE.MeshStandardMaterial({ color: 0xa3e635, roughness: 0.35 });
+      for (let i = 0; i < 3; i++) {
+        const bWrap = new THREE.Group();
+        bWrap.rotation.z = (i * Math.PI * 2) / 3;
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.45, 0.04), bladeMat);
+        blade.position.y = 0.72;
+        blade.castShadow = true;
+        bWrap.add(blade);
+        blades.add(bWrap);
+      }
+      z4.add(blades);
+      registerZoneGroup("khu4", z4);
+
+      // --- KHU 5: PHÁT TRIỂN CÔNG NGHỆ TÁI CHẾ PIN ---
+      const z5 = new THREE.Group();
+      z5.position.set(1.5, 0.3, -3.5);
+      const batHall = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 1.7, 2.8),
+        new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 })
+      );
+      batHall.position.set(-0.5, 0.85, 0);
+      batHall.castShadow = true;
+      z5.add(batHall);
+      const batHallTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(2.68, 0.2, 2.88),
+        new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.35 })
+      );
+      batHallTrim.position.set(-0.5, 1.68, 0);
+      z5.add(batHallTrim);
+      const batBodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.65 });
+      const batCapMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.85 });
+      const ledMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x38bdf8, emissiveIntensity: 1.0 });
+      for (let i = 0; i < 3; i++) {
+        const bGroup = new THREE.Group();
+        bGroup.position.set(1.65, 0, -0.8 + i * 0.8);
+        const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.85, 20), batBodyMat);
+        cell.position.y = 0.92;
+        cell.castShadow = true;
+        bGroup.add(cell);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.18, 16), batCapMat);
+        cap.position.y = 1.9;
+        bGroup.add(cap);
+        const led = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.035, 8, 20), ledMat);
+        led.rotation.x = Math.PI / 2;
+        led.position.y = 1.55;
+        bGroup.add(led);
+        z5.add(bGroup);
+      }
+      registerZoneGroup("khu5", z5);
+
+      // --- KHU 6: DỰ TRỮ KHOÁNG SẢN QUAN TRỌNG (CẢNG DỰ TRỮ) ---
+      const z6 = new THREE.Group();
+      z6.position.set(2.2, 0.3, 5.2);
+      // Dãy silô thép màu tím/xám
+      const siloMat = new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.4, metalness: 0.55 });
+      for (let i = 0; i < 3; i++) {
+        const silo = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 2.3, 20), siloMat);
+        silo.position.set(-1.3 + i * 1.15, 1.15, -1.1);
+        silo.castShadow = true;
+        z6.add(silo);
+      }
+      // Thùng container xếp lớp
+      const cColors = [0xc084fc, 0x64748b, 0x3b82f6, 0x94a3b8];
+      for (let row = 0; row < 2; row++) {
+        for (let col = 0; col < 3; col++) {
+          const cont = new THREE.Mesh(
+            new THREE.BoxGeometry(0.95, 0.58, 0.6),
+            new THREE.MeshStandardMaterial({ color: cColors[(row + col) % 4], roughness: 0.6 })
+          );
+          cont.position.set(-1.0 + col * 1.05, 0.29 + row * 0.6, 0.85);
+          cont.castShadow = true;
+          z6.add(cont);
+        }
+      }
+      // Cần cẩu cảng
+      const craneTower = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 3.4, 0.32),
+        new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.4 })
+      );
+      craneTower.position.set(2.1, 1.7, 0.2);
+      craneTower.castShadow = true;
+      z6.add(craneTower);
+      const craneArm = new THREE.Mesh(
+        new THREE.BoxGeometry(2.6, 0.24, 0.24),
+        new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.4 })
+      );
+      craneArm.position.set(1.1, 3.3, 0.2);
+      craneArm.castShadow = true;
+      z6.add(craneArm);
+      registerZoneGroup("khu6", z6);
+
+      // Cây xanh trang trí dọc đất liền
+      [
+        [-11.8, 0.42, -4.5, 1.1],
+        [-11.4, 0.42, 1.2, 0.95],
+        [-6.6, 0.42, -8.8, 1.05],
+        [-1.4, 0.42, 8.2, 0.9]
+      ].forEach(([x, y, z, s]) => addTree(x, y, z, s));
+
+      // ==========================
+      // NHÃN NỔI 3D & TƯƠNG TÁC CAMERA
+      // ==========================
+      const labelElements = {};
+      Object.entries(ZONES).forEach(([key, z]) => {
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "label-3d";
+        el.style.setProperty("--label-color", z.color);
+        el.style.setProperty("--label-glow", z.glow);
+        el.innerHTML = `<span class="label-dot" style="background:${z.color}"></span>${z.shortLabel}`;
+        el.addEventListener("click", () => selectZone(key));
+        labelsLayer.appendChild(el);
+        labelElements[key] = el;
+      });
+
+      let activeZone = "all";
+      let isTransitioning = false;
+      const desiredCamPos = DEFAULT_CAM_POS.clone();
+      const desiredTarget = DEFAULT_TARGET.clone();
+
+      selectZone = function(zoneKey) {
+        activeZone = zoneKey;
+        navButtons.forEach(btn => btn.classList.toggle("active", btn.dataset.zone === zoneKey));
+        Object.entries(labelElements).forEach(([key, el]) => {
+          el.classList.toggle("active", key === zoneKey);
+        });
+        renderPanel(zoneKey);
+
+        if (zoneKey === "all") {
+          desiredCamPos.copy(DEFAULT_CAM_POS);
+          desiredTarget.copy(DEFAULT_TARGET);
+        } else {
+          const z = ZONES[zoneKey];
+          desiredCamPos.copy(z.camPos);
+          desiredTarget.copy(z.target);
+        }
+        isTransitioning = true;
+      };
+
+      navButtons.forEach(btn => {
+        btn.addEventListener("click", () => selectZone(btn.dataset.zone));
+      });
+      renderPanel("all");
+
+      // Raycaster click trực tiếp vào mô hình 3D
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let pointerDownPos = { x: 0, y: 0 };
+
+      renderer.domElement.addEventListener("pointerdown", e => {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      });
+      renderer.domElement.addEventListener("pointerup", e => {
+        const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+        if (dist > 6) return;
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(clickables, true);
+        if (hits.length > 0) {
+          const hitZone = hits[0].object.userData.zoneKey;
+          if (hitZone && ZONES[hitZone]) selectZone(hitZone);
+        }
+      });
+
+      // Chiếu tọa độ 3D ra nhãn HTML
+      const projVec = new THREE.Vector3();
+      function updateLabels() {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        Object.entries(ZONES).forEach(([key, z]) => {
+          const el = labelElements[key];
+          projVec.copy(z.labelPos);
+          if (key === "khu2") {
+            projVec.x = ship.position.x + z2.position.x;
+            projVec.z = ship.position.z + z2.position.z;
+          }
+          projVec.project(camera);
+          const visible = projVec.z < 1;
+          if (!visible) {
+            el.style.opacity = "0";
+            el.style.pointerEvents = "none";
+            return;
+          }
+          const x = (projVec.x * 0.5 + 0.5) * w;
+          const y = (-projVec.y * 0.5 + 0.5) * h;
+          el.style.left = `${x}px`;
+          el.style.top = `${y}px`;
+          el.style.opacity = "1";
+          el.style.pointerEvents = "auto";
+        });
+      }
+
+      // Resize mượt mà
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // ==========================
+      // VÒNG LẶP HOẠT ẢNH
+      // ==========================
+      const clock = new THREE.Clock();
+      const shipWorldPos = new THREE.Vector3();
+      const ropeStart = new THREE.Vector3();
+      const ropeEnd = new THREE.Vector3();
+      const ropeDir = new THREE.Vector3();
+      const upAxis = new THREE.Vector3(0, 1, 0);
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const t = clock.getElapsedTime();
+
+        // Sóng biển chuyển động
+        const wPos = waterGeo.attributes.position;
+        for (let i = 0; i < wPos.count; i++) {
+          const x = wPos.getX(i);
+          const z = wPos.getZ(i);
+          const baseY = waterBaseY[i * 3 + 1];
+          wPos.setY(i, baseY + Math.sin(x * 0.9 + t * 2.1) * 0.09 + Math.cos(z * 0.7 + t * 1.6) * 0.06);
+        }
+        wPos.needsUpdate = true;
+        // Tàu khai thác đi tuần tra gọn trong vùng biển sâu, tránh va vào bờ kè
+        const shipX = 0.65 + Math.sin(t * 0.22) * 0.85;
+        const shipZ = Math.sin(t * 0.44) * 4.4;
+        const nextShipX = 0.65 + Math.sin((t + 0.05) * 0.22) * 0.85;
+        const nextShipZ = Math.sin((t + 0.05) * 0.44) * 4.4;
+        ship.position.set(shipX, Math.sin(t * 2.4) * 0.08, shipZ);
+        ship.rotation.y = Math.atan2(nextShipX - shipX, nextShipZ - shipZ) - Math.PI / 2;
+        ship.rotation.z = Math.sin(t * 1.9) * 0.035;
+        propeller.rotation.x = t * 18;
+        radarBar.rotation.y = t * 2.2;
+
+        // Vệt sóng sau tàu
+        wakeRings.forEach((ring, idx) => {
+          const phase = (t * 0.9 + idx * 0.25) % 1;
+          ring.position.set(shipX - 1.8 - phase * 1.8, 0.03, shipZ);
+          ring.scale.setScalar(0.7 + phase * 1.3);
+          ring.material.opacity = (1 - phase) * 0.45;
+        });
+
+        // Robot ROV di chuyển theo tàu và nối ống hút
+        rov.position.x = shipX + 0.35 + Math.sin(t * 1.2) * 0.45;
+        rov.position.z = shipZ + Math.cos(t * 1.1) * 0.45;
+        rov.position.y = -2.5 + Math.sin(t * 2.0) * 0.1;
+
+        ropeStart.set(shipX + 1.15, ship.position.y + 0.25, shipZ);
+        ropeEnd.copy(rov.position);
+        ropeDir.subVectors(ropeEnd, ropeStart);
+        const ropeLen = ropeDir.length();
+        tether.position.copy(ropeStart).addScaledVector(ropeDir, 0.5);
+        tether.scale.set(1, ropeLen, 1);
+        tether.quaternion.setFromUnitVectors(upAxis, ropeDir.normalize());
+
+        // Vòng tái chế Khu 1 xoay nhẹ
+        recycleRing.rotation.y = t * 1.2;
+
+        // 6 nhà nghiên cứu: 5 người đi lại tham quan các khu & 1 người trên boong tàu
+        ship.getWorldPosition(shipWorldPos);
+        researchers.forEach(({ fig, onShip, points, speed, offset }) => {
+          const ud = fig.userData;
+          if (onShip) {
+            ud.headGroup.rotation.x = Math.sin(t * 1.8 + ud.phase) * 0.08;
+            ud.headGroup.rotation.y = Math.sin(t * 0.9 + ud.phase) * 0.22;
+            return;
+          }
+
+          // Di chuyển theo đường gấp khúc bám hành lang, tránh bo cong xuyên công trình
+          const uPath = (t * speed + offset) % 1;
+          const posNow = samplePolyline(points, uPath);
+          const posNext = samplePolyline(points, (uPath + 0.015) % 1);
+          fig.position.set(posNow.x, posNow.y, posNow.z);
+          if (posNow.distanceToSquared(posNext) > 0.00001) {
+            fig.lookAt(posNext.x, posNow.y, posNext.z);
+          }
+          // Xoay nhẹ phần đầu quan sát hướng công trình lân cận
+          const walkCycle = t * 7.5 + ud.phase;
+          const swing = Math.sin(walkCycle) * 0.48;
+          ud.legL.rotation.x = swing;
+          ud.legR.rotation.x = -swing;
+          ud.armL.rotation.x = -swing * 0.7;
+          if (!ud.isPointing && !ud.hasClipboard) {
+            ud.armR.rotation.x = swing * 0.7;
+          } else if (ud.isPointing) {
+            ud.armR.rotation.x = -Math.PI / 2.2 + Math.sin(t * 2.5 + ud.phase) * 0.1;
+          }
+          ud.torso.position.y = 0.68 + Math.abs(Math.sin(walkCycle)) * 0.028;
+          ud.headGroup.rotation.y = Math.sin(t * 1.2 + ud.phase) * 0.35;
+          ud.headGroup.rotation.x = Math.sin(t * 1.8 + ud.phase) * 0.06;
+        });
+
+        // Khối phân tử R&D xoay & lơ lửng
+        moleculeGroup.rotation.y = t * 0.8;
+        moleculeGroup.position.y = 3.25 + Math.sin(t * 2.2) * 0.14;
+        orbitRing.rotation.z = t * 1.1;
+
+        // Tua-bin gió quay đều
+        blades.rotation.z = -t * 1.9;
+
+        // Bay camera mượt mà
+        if (isTransitioning) {
+          camera.position.lerp(desiredCamPos, 0.07);
+          controls.target.lerp(desiredTarget, 0.07);
+          if (camera.position.distanceTo(desiredCamPos) < 0.06 && controls.target.distanceTo(desiredTarget) < 0.06) {
+            isTransitioning = false;
+          }
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+        updateLabels();
+      }
+      animate();
+    } catch (err) {
+      console.error(err);
+      const detail = err && err.message ? ` (${err.message})` : "";
+      showError("Trình duyệt không thể tải Three.js hoặc chưa hỗ trợ WebGL." + detail);
+    }
+  </script>
+</body>
+</html>
